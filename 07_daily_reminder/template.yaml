@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: A morning email with today's tasks
+
+Parameters:
+  Email: {Type: String, Description: Where to send it. AWS asks this address to confirm first.}
+  Zone: {Type: String, Default: Asia/Kolkata}
+
+Resources:
+  Tasks:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      KeySchema: [{AttributeName: day, KeyType: HASH}, {AttributeName: task, KeyType: RANGE}]
+      AttributeDefinitions: [{AttributeName: day, AttributeType: S}, {AttributeName: task, AttributeType: S}]
+
+  Mail:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: [{Protocol: email, Endpoint: !Ref Email}]
+
+  Remind:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.13
+      Handler: app.handler
+      CodeUri: .
+      Timeout: 10
+      Environment:
+        Variables: {TABLE: !Ref Tasks, TOPIC: !Ref Mail, ZONE: !Ref Zone}
+      Policies:
+        - DynamoDBReadPolicy: {TableName: !Ref Tasks}
+        - SNSPublishMessagePolicy: {TopicName: !GetAtt Mail.TopicName}
+      Events:
+        Morning:
+          Type: ScheduleV2
+          Properties: {ScheduleExpression: cron(0 8 * * ? *), ScheduleExpressionTimezone: !Ref Zone}
+
+Outputs:
+  Table: {Value: !Ref Tasks}

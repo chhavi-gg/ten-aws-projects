@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help desk</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 720px; padding: 48px 20px; background: #f3f3f1; color: #0d0d0d; font: 18px/1.5 Montserrat, system-ui, sans-serif; }
+  h1 { margin: 0 0 28px; font-size: clamp(2.2rem, 8vw, 3.8rem); line-height: 1.05; letter-spacing: -.04em; font-weight: 400; }
+  mark { background: #c8ff2e; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; }
+  input { flex: 1 1 260px; }
+  input, button { padding: 14px 16px; border: 2px solid; background: #fff; font: inherit; color: inherit; }
+  button { background: #c8ff2e; font-weight: 700; cursor: pointer; }
+  button:disabled { background: #ddd; cursor: wait; }
+  #answer { font-size: 1.35rem; margin: 32px 0 8px; }
+</style>
+<h1>Ask the <mark>lab</mark></h1>
+<form><input aria-label="Your question" value="When does the lab open?" maxlength="300" required><button>Ask</button></form>
+<p id="answer" role="status"></p>
+<p id="source"></p>
+<script>
+  const [form, input, button, answer, source] = ['form', 'input', 'button', '#answer', '#source'].map(s => document.querySelector(s));
+  form.onsubmit = async event => {
+    event.preventDefault();
+    button.disabled = true; answer.textContent = 'Looking…'; source.textContent = '';
+    try {
+      const reply = await fetch('ask', { method: 'POST', body: JSON.stringify({ question: input.value }) }).then(r => r.json());
+      answer.textContent = reply.text || reply.error;
+      if (reply.source) source.textContent = `From: "${reply.source}"`;
+    } catch { answer.textContent = "Can't reach the help desk."; }
+    button.disabled = false;
+  };
+</script>
+</html>

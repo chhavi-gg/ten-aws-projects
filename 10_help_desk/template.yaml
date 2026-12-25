@@ -1,0 +1,66 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: A help desk that answers from your own facts
+
+Parameters:
+  Email: {Type: String, Description: Who hears about problems. AWS asks this address to confirm first.}
+  PerDay: {Type: Number, Default: 100, MaxValue: 10000, Description: Questions allowed each day}
+
+Resources:
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings: {ThrottlingRateLimit: 2, ThrottlingBurstLimit: 5}
+
+  Count:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      KeySchema: [{AttributeName: day, KeyType: HASH}]
+      AttributeDefinitions: [{AttributeName: day, AttributeType: S}]
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+
+  Desk:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.13
+      Handler: app.handler
+      CodeUri: .
+      Timeout: 25
+      MemorySize: 256
+      Environment:
+        Variables: {TABLE: !Ref Count, PER_DAY: !Ref PerDay}
+      Policies:
+        - DynamoDBWritePolicy: {TableName: !Ref Count}
+        - Statement:
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource:
+                - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/global.amazon.nova-2-lite-v1:0"
+                - arn:aws:bedrock:*::foundation-model/amazon.nova-2-lite-v1:0
+      Events:
+        Page: {Type: HttpApi, Properties: {ApiId: !Ref Api, Path: /, Method: GET}}
+        Ask: {Type: HttpApi, Properties: {ApiId: !Ref Api, Path: /ask, Method: POST}}
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: [{Protocol: email, Endpoint: !Ref Email}]
+
+  Broken:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The help desk is failing
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref Desk}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+
+Outputs:
+  Address: {Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/"}
