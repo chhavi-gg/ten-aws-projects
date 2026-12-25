@@ -22,6 +22,7 @@ def summarise(bedrock, text, model=MODEL):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # So emoji also work when you save the output to a file on Windows.
     if len(sys.argv) != 2:
         sys.exit("Use: python 08_summary/app.py FILE.txt")
     summary, usage = summarise(boto3.client("bedrock-runtime"), Path(sys.argv[1]).read_text(encoding="utf-8"))

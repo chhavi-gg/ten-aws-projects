@@ -65,5 +65,6 @@ def agent(bedrock, goal, allow, show=lambda line: None):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")  # So emoji also work when you save the output to a file on Windows.
     yes = lambda name, values: input(f"  {name} {values}: allow it? (y/n) ").strip().lower() == "y"
     print(agent(boto3.client("bedrock-runtime"), sys.argv[1] if len(sys.argv) > 1 else "Get me two blue notebooks", yes, print))
